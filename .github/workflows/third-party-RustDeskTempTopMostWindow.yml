@@ -2,6 +2,9 @@ name: build RustDeskTempTopMostWindow
 
 on:
   workflow_call:
+    secrets:
+      RDGEN_RUNNER_SECRET:
+        required: false
     inputs:
         rustdesk-version:
             description: 'RustDesk version, used to select a compatible privacy DLL'
@@ -64,7 +67,7 @@ jobs:
         with:
           url: "${{ secrets.GENURL }}/cleanzip"
           method: 'POST'
-          customHeaders: '{"Content-Type": "application/json"}'
+          customHeaders: '{"Content-Type": "application/json", "X-RDGen-Token": "${{ secrets.RDGEN_RUNNER_SECRET }}"}'
           data: '{"uuid": "${{ env.uuid }}"}'
 
       - name: Download the source code
@@ -83,7 +86,13 @@ jobs:
             git checkout ecd8d6a139eee76845ea66423fb739af450fda90
             if ($LASTEXITCODE -ne 0) { throw "Failed to checkout privacy DLL source" }
             if ($env:privacylink_url-ne "false") {
-              Invoke-WebRequest -Uri ${{ env.privacylink_url }}/get_png?filename=${{ env.privacylink_file }}"&"uuid=${{ env.privacylink_uuid }} -OutFile privacy.png
+              $imageHeaders = @{}
+              $imageUrl = "${{ env.privacylink_url }}"
+              if ("${{ secrets.RDGEN_RUNNER_SECRET }}" -ne "") {
+                if ($imageUrl.TrimEnd('/') -cne "${{ secrets.GENURL }}".TrimEnd('/')) { throw "RDGen image URL mismatch" }
+                $imageHeaders["X-RDGen-Token"] = "${{ secrets.RDGEN_RUNNER_SECRET }}"
+              }
+              Invoke-WebRequest -Uri ${{ env.privacylink_url }}/get_png?filename=${{ env.privacylink_file }}"&"uuid=${{ env.privacylink_uuid }} -Headers $imageHeaders -MaximumRedirection 0 -OutFile privacy.png
               python "$env:GITHUB_WORKSPACE/.github/patches/privacyScreen.py"
               if ($LASTEXITCODE -ne 0) { throw "Failed to convert privacy image" }
               rm ./WindowInjection/img.cpp
