@@ -828,7 +828,7 @@ jobs:
           retry_wait_seconds: 15
           shell: bash
           command: |
-            curl --fail-with-body -i -X POST -H "Content-Type: multipart/form-data" -H "X-RDGen-Token: ${{ secrets.RDGEN_RUNNER_SECRET }}" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.exe" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client
+            curl --fail-with-body -i -X POST -H "Content-Type: multipart/form-data" -H "X-RDGen-Token: ${{ secrets.RDGEN_RUNNER_SECRET }}" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.exe" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client || exit 1
             curl --fail-with-body -i -X POST -H "Content-Type: multipart/form-data" -H "X-RDGen-Token: ${{ secrets.RDGEN_RUNNER_SECRET }}" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.msi" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client || true
 
       - name: send file to api server
