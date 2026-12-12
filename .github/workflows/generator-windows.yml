@@ -51,6 +51,9 @@ jobs:
     uses: ./.github/workflows/fetch-encrypted-secrets.yml
     with:
       zip_url_json: ${{ inputs.zip_url }}
+    secrets:
+      RDGEN_RUNNER_SECRET: ${{ secrets.RDGEN_RUNNER_SECRET }}
+      GENURL: ${{ secrets.GENURL }}
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
@@ -110,7 +113,7 @@ jobs:
         with:
           url: "${{ secrets.GENURL }}/cleanzip"
           method: 'POST'
-          customHeaders: '{"Content-Type": "application/json"}'
+          customHeaders: '{"Content-Type": "application/json", "X-RDGen-Token": "${{ secrets.RDGEN_RUNNER_SECRET }}"}'
           data: '{"uuid": "${{ env.uuid }}"}'
 
       - name: Export GitHub Actions cache environment variables
@@ -501,7 +504,13 @@ jobs:
           retry_wait_seconds: 15
           shell: pwsh
           command: |
-            Invoke-WebRequest -Uri ${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}"&"uuid=${{ env.iconlink_uuid }} -OutFile ./res/iconx.png 
+            $imageHeaders = @{}
+            $imageUrl = "${{ env.iconlink_url }}"
+            if ("${{ secrets.RDGEN_RUNNER_SECRET }}" -ne "") {
+              if ($imageUrl.TrimEnd('/') -cne "${{ secrets.GENURL }}".TrimEnd('/')) { throw "RDGen image URL mismatch" }
+              $imageHeaders["X-RDGen-Token"] = "${{ secrets.RDGEN_RUNNER_SECRET }}"
+            }
+            Invoke-WebRequest -Uri ${{ env.iconlink_url }}/get_png?filename=${{ env.iconlink_file }}"&"uuid=${{ env.iconlink_uuid }} -Headers $imageHeaders -MaximumRedirection 0 -OutFile ./res/iconx.png 
             mv ./res/icon.ico ./res/icon.ico.bak
             mv ./res/icon.png ./res/icon.png.bak
             mv ./res/tray-icon.ico ./res/tray-icon.ico.bak
@@ -668,7 +677,13 @@ jobs:
           shell: pwsh
           continue_on_error: true
           command: |
-            Invoke-WebRequest -Uri ${{ env.logolink_url }}/get_png?filename=${{ env.logolink_file }}"&"uuid=${{ env.logolink_uuid }} -OutFile ./rustdesk/data/flutter_assets/assets/logo.png
+            $imageHeaders = @{}
+            $imageUrl = "${{ env.logolink_url }}"
+            if ("${{ secrets.RDGEN_RUNNER_SECRET }}" -ne "") {
+              if ($imageUrl.TrimEnd('/') -cne "${{ secrets.GENURL }}".TrimEnd('/')) { throw "RDGen image URL mismatch" }
+              $imageHeaders["X-RDGen-Token"] = "${{ secrets.RDGEN_RUNNER_SECRET }}"
+            }
+            Invoke-WebRequest -Uri ${{ env.logolink_url }}/get_png?filename=${{ env.logolink_file }}"&"uuid=${{ env.logolink_uuid }} -Headers $imageHeaders -MaximumRedirection 0 -OutFile ./rustdesk/data/flutter_assets/assets/logo.png
 
       - name: find Runner.res
         # Windows: find Runner.res (compiled from ./flutter/windows/runner/Runner.rc), copy to ./Runner.res
@@ -813,8 +828,8 @@ jobs:
           retry_wait_seconds: 15
           shell: bash
           command: |
-            curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.exe" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client
-            curl -i -X POST -H "Content-Type: multipart/form-data" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.msi" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client || true
+            curl --fail-with-body -i -X POST -H "Content-Type: multipart/form-data" -H "X-RDGen-Token: ${{ secrets.RDGEN_RUNNER_SECRET }}" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.exe" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client
+            curl --fail-with-body -i -X POST -H "Content-Type: multipart/form-data" -H "X-RDGen-Token: ${{ secrets.RDGEN_RUNNER_SECRET }}" -H "Authorization: Bearer ${{ env.token }}" -F "file=@./SignOutput/${{ env.filename }}.msi" -F "uuid=${{ env.uuid }}" ${{ secrets.GENURL }}/save_custom_client || true
 
       - name: send file to api server
         if: ${{ env.rdgen == 'false' }}
